@@ -18,8 +18,9 @@ export const cartKeys = {
     [...cartKeys.all, 'list', overQuotaOnly] as const,
 };
 
-export function useCartQuery(overQuotaOnly = false) {
+export function useCartQuery(overQuotaOnly = false, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: cartKeys.list(overQuotaOnly),
     queryFn: async () => {
       const response = await getPreEnrollsApi(overQuotaOnly);
