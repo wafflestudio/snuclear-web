@@ -97,7 +97,7 @@ export default function App() {
           setShowLoginWarningOpen={setShowLoginWarningOpen}
         />
       )}
-      <TourController />
+      <TourController key={user?.id} />
     </div>
   );
 }

@@ -37,6 +37,7 @@ export function SearchCourseItem({
         <button
           type="button"
           className={`customCheckBtn ${isSelected ? 'checked' : ''}`}
+          aria-label={`${course.courseTitle} 선택`}
           data-tour-id={checkDataTourId}
         >
           <svg

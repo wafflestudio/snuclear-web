@@ -12,7 +12,10 @@ interface HeaderProps {
   onToggleSideMenu: () => void;
 }
 
-export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) {
+export default function Header({
+  handleLogout,
+  onToggleSideMenu,
+}: HeaderProps) {
   const loc = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -34,20 +37,16 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
   const handleSearch = () => {
     const query = searchInputRef.current?.value.trim() || '';
 
-    if (tour.isActive && tour.currentStep === 'searchType') {
+    if (tour.currentStep) {
+      if (tour.currentStep !== 'searchType') return;
       if (query !== TOUR_KEYWORD) {
-        searchInputRef.current?.focus();
+        tour.setError(`과목명을 ‘${TOUR_KEYWORD}’으로 입력해 주세요.`);
+        searchInputRef.current?.select();
         return;
       }
-
       tour.setStep('searchCheck');
-      navigate(`/search?query=${encodeURIComponent(query)}&tour=1`);
-      window.scrollTo(0, 0);
-      return;
     }
-
-    const tourParam = tour.isActive ? '&tour=1' : '';
-    navigate(`/search?query=${encodeURIComponent(query)}${tourParam}`);
+    navigate(`/search?query=${encodeURIComponent(query)}`);
     window.scrollTo(0, 0);
   };
 
@@ -59,13 +58,13 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       handleSearch();
     }
   };
 
   const handleMobileKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       handleMobileSearch();
     }
   };
@@ -82,20 +81,12 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
     }
   };
 
-  const handleSearchInputClick = () => {
-    if (tour.isActive && tour.currentStep === 'searchIntro') {
-      tour.setStep('searchType');
-      searchInputRef.current?.focus();
-    }
-  };
-
   const handleTourStart = () => {
     if (!user) {
       openLoginWarning();
       return;
     }
-
-    tour.start(tour.publishedAt);
+    tour.start();
     navigate('/');
     window.scrollTo(0, 0);
   };
@@ -103,23 +94,17 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
   const handleRegistrationNavClick = (
     e: React.MouseEvent<HTMLAnchorElement>
   ) => {
-    handleProtectedClick(e);
-    if (!e.defaultPrevented && tour.isActive && tour.currentStep === 'cartGoRegistration') {
-      tour.setStep('registrationTimer');
-    }
+    if (tour.currentStep === 'cartGoRegistration')
+      tour.setStep('registrationStart');
+    else handleProtectedClick(e);
   };
 
   const handleEnrollmentHistoryNavClick = (
     e: React.MouseEvent<HTMLAnchorElement>
   ) => {
-    handleProtectedClick(e);
-    if (
-      !e.defaultPrevented &&
-      tour.isActive &&
-      tour.currentStep === 'registrationGoHistory'
-    ) {
+    if (tour.currentStep === 'registrationGoHistory')
       tour.setStep('historyResult');
-    }
+    else handleProtectedClick(e);
   };
 
   useEffect(() => {
@@ -177,10 +162,18 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
                 className="searchInput"
                 name="search"
                 autoComplete="off"
-                placeholder="전체 강좌 검색은 돋보기 버튼을 클릭하세요"
+                placeholder={
+                  tour.currentStep === 'searchType'
+                    ? TOUR_KEYWORD
+                    : '전체 강좌 검색은 돋보기 버튼을 클릭하세요'
+                }
                 ref={searchInputRef}
                 onKeyDown={handleKeyDown}
-                onClick={handleSearchInputClick}
+                key={tour.currentStep === 'searchType' ? 'tutorial' : 'normal'}
+                onChange={() => {
+                  if (tour.currentStep === 'searchType' && tour.error)
+                    tour.setError('');
+                }}
                 data-tour-id="header-search-input"
               />
               <button
@@ -206,6 +199,7 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
               <button
                 className="iconBtn"
                 aria-label="필터"
+                disabled={tour.currentStep === 'searchType'}
                 onClick={() => openNotSupported()}
               >
                 <svg
@@ -323,7 +317,11 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
             </svg>
           </button>
           <div className="mobileSearchBarInner">
-            <select className="mobileSearchBarSelect" aria-hidden="true" disabled>
+            <select
+              className="mobileSearchBarSelect"
+              aria-hidden="true"
+              disabled
+            >
               <option>교과목명</option>
             </select>
             <input
@@ -424,7 +422,7 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
             >
               리더보드
             </Link>
-            {isDesktop && (
+            {isDesktop && !user?.admin && (
               <button
                 type="button"
                 className="gnbItem gnbButton"

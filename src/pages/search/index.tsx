@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { isApiError } from '@shared/api/fetch';
 import {
@@ -11,12 +11,7 @@ import type { CourseDetailResponse } from '@entities/course';
 import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
 import { Pagination } from '@shared/ui/Pagination';
-import {
-  TOUR_KEYWORD,
-  createTutorialPreEnroll,
-  tutorialCourse,
-  useTourStore,
-} from '@features/tour';
+import { tutorialCourse, useTourStore } from '@features/tour';
 import {
   hasTimeConflict,
   extractTimeFromPlaceAndTime,
@@ -29,10 +24,9 @@ export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const tour = useTourStore();
-  const isTourActive = tour.isActive;
+  const isTourActive = tour.currentStep !== null;
 
   const keyword = searchParams.get('query') || '';
-  const isTourSearch = searchParams.get('tour') === '1' && keyword === TOUR_KEYWORD;
   const currentPage = parseInt(searchParams.get('page') || '0', 10);
 
   const captcha = useCaptcha();
@@ -56,38 +50,23 @@ export default function SearchPage() {
   );
   const [isFloatingMenuOpen, setIsFloatingMenuOpen] = useState(false);
 
-  const { data: cartData } = useCartQuery();
-  const { data, isLoading, error } = useCourseSearchQuery({
-    query: keyword,
-    page: currentPage,
-    size: PAGE_SIZE,
-  });
+  const { data: cartData } = useCartQuery(false, !isTourActive);
+  const { data, isLoading, error } = useCourseSearchQuery(
+    {
+      query: keyword,
+      page: currentPage,
+      size: PAGE_SIZE,
+    },
+    !isTourActive
+  );
   const isDisplayLoading = isTourActive ? false : isLoading;
   const displayError = isTourActive ? null : error;
 
   const addToCartMutation = useAddToCartMutation();
 
-  const shouldUseTourMode = isTourActive || isTourSearch;
-  const courses = shouldUseTourMode ? [tutorialCourse] : data?.items ?? [];
-  const totalCount = shouldUseTourMode ? 1 : data?.pageInfo.totalElements ?? 0;
-  const totalPages = shouldUseTourMode ? 1 : data?.pageInfo.totalPages ?? 0;
-
-  useEffect(() => {
-    if (!isTourSearch) return;
-    if (tour.isManuallyStopped) return;
-    if (!tour.isActive) {
-      tour.startAtStep('searchCheck', tour.publishedAt);
-      return;
-    }
-    if (keyword !== TOUR_KEYWORD) return;
-    if (
-      tour.currentStep === 'searchIntro' ||
-      tour.currentStep === 'searchType' ||
-      tour.currentStep === null
-    ) {
-      tour.setStep('searchCheck');
-    }
-  }, [isTourSearch, keyword, tour, tour.currentStep]);
+  const courses = isTourActive ? [tutorialCourse] : (data?.items ?? []);
+  const totalCount = isTourActive ? 1 : (data?.pageInfo.totalElements ?? 0);
+  const totalPages = isTourActive ? 1 : (data?.pageInfo.totalPages ?? 0);
 
   const setPage = (page: number) => {
     const newParams = new URLSearchParams(searchParams);
@@ -96,8 +75,7 @@ export default function SearchPage() {
   };
 
   const toggleCourseSelection = (courseId: number) => {
-    if (shouldUseTourMode && tour.currentStep === 'searchCheck') {
-      tour.selectSearchCourse();
+    if (isTourActive && tour.currentStep === 'searchCheck') {
       tour.setStep('searchAddToCart');
       return;
     }
@@ -112,10 +90,9 @@ export default function SearchPage() {
   };
 
   const handleAddToCart = async () => {
-    if (shouldUseTourMode) {
+    if (isTourActive) {
       if (tour.currentStep === 'searchAddToCart') {
         tour.setStep('searchGoToCart');
-        openModal('search/cart');
       }
       return;
     }
@@ -167,9 +144,7 @@ export default function SearchPage() {
           openModal('search/conflict');
           setSelectedCourses(new Set());
         } else {
-          alert(
-            `장바구니 추가 실패: ${err.data.message || '알 수 없는 오류'}`
-          );
+          alert(`장바구니 추가 실패: ${err.data.message || '알 수 없는 오류'}`);
         }
       } else {
         alert('장바구니 추가 중 네트워크 오류가 발생했습니다.');
@@ -180,20 +155,27 @@ export default function SearchPage() {
   return (
     <div className="searchPage">
       <WarningModal.Confirm
-        isOpen={isCartOpen}
-        onCancel={() => closeModal('search/cart')}
+        isOpen={isCartOpen || tour.currentStep === 'searchGoToCart'}
+        onCancel={() =>
+          isTourActive
+            ? tour.setStep('searchAddToCart')
+            : closeModal('search/cart')
+        }
         onConfirm={() => {
           closeModal('search/cart');
-          if (shouldUseTourMode && tour.currentStep === 'searchGoToCart') {
+          if (isTourActive && tour.currentStep === 'searchGoToCart') {
             tour.setStep('cartCount');
           }
           navigate('/cart');
         }}
         title="장바구니에 담겼습니다."
-        subtitle="지금 바로 장바구니로 이동하시겠습니까?"
-        cancelLabel="아니요, 괜찮습니다."
+        subtitle={
+          isTourActive
+            ? '‘장바구니로 이동’을 눌러 담은 수를 설정하세요.'
+            : '지금 바로 장바구니로 이동하시겠습니까?'
+        }
+        cancelLabel={isTourActive ? '이전 단계' : '아니요, 괜찮습니다.'}
         confirmLabel="장바구니로 이동"
-        confirmButtonDataTourId="search-go-cart"
       />
 
       <WarningModal.Alert
@@ -305,18 +287,14 @@ export default function SearchPage() {
                     key={course.id}
                     course={course}
                     isSelected={
-                      shouldUseTourMode
-                        ? tour.hasSelectedSearchCourse
+                      isTourActive
+                        ? tour.currentStep !== 'searchCheck'
                         : selectedCourses.has(course.id)
                     }
-                    cartCount={
-                      shouldUseTourMode
-                        ? createTutorialPreEnroll(tour.cartCount).cartCount
-                        : 0
-                    }
+                    cartCount={isTourActive ? tour.cartCount : 0}
                     onSelect={() => toggleCourseSelection(course.id)}
                     checkDataTourId={
-                      shouldUseTourMode ? 'search-course-check' : undefined
+                      isTourActive ? 'search-course-check' : undefined
                     }
                   />
                 ))}

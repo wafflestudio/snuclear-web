@@ -35,10 +35,12 @@ import './registration.css';
 
 export default function Registration() {
   const tour = useTourStore();
-  const isTourActive = tour.isActive;
+  const isTourActive = tour.currentStep !== null;
   const { pipWindow, openWindow, closeWindow } = usePracticeWindow();
   const { openModal, closeModal } = useModalStore();
-  const isPracticeEndOpen = useModalStore((s) => s.openModals.has('registration/practiceEnd'));
+  const isPracticeEndOpen = useModalStore((s) =>
+    s.openModals.has('registration/practiceEnd')
+  );
 
   // Custom hooks
   const captcha = useCaptcha();
@@ -62,7 +64,7 @@ export default function Registration() {
   });
 
   // Cart data and local course list management
-  const { data: cartData } = useCartQuery(true);
+  const { data: cartData } = useCartQuery(true, !isTourActive);
   const [localCourseList, setLocalCourseList] = useState<CourseData[]>([]);
   const [isDraggingActive, setIsDraggingActive] = useState(false);
   const [isMobileWarningOpen, setMobileWarningOpen] = useState(false);
@@ -164,44 +166,39 @@ export default function Registration() {
     }
   };
 
-  const handleTimerChange = (value: number) => {
-    timer.setStartOffset(value);
-    if (isTourActive && tour.currentStep === 'registrationTimer') {
-      tour.setStep('registrationStart');
+  const { currentStep, setStep } = tour;
+  const handlePracticeStartClick = async () => {
+    if (!isTourActive) return handlePracticeToggle();
+    if (currentStep === 'registrationWaiting') {
+      closeWindow();
+      return;
     }
-  };
+    if (currentStep !== 'registrationStart') return;
 
-  const handlePracticeStartClick = () => {
-    handlePracticeToggle();
-
-    if (isTourActive && tour.currentStep === 'registrationStart') {
-      tour.setPracticeReady();
-      tour.setStep('registrationWaiting');
+    const clock = await openWindow();
+    if (useTourStore.getState().currentStep !== 'registrationStart') {
+      clock?.close();
+      return;
     }
+    if (!clock) {
+      tour.setError('팝업을 허용한 뒤 연습 모드를 다시 눌러 주세요.');
+      return;
+    }
+    timer.startClock(5);
+    setStep('registrationWaiting');
   };
 
   useEffect(() => {
-    if (!isTourActive || tour.currentStep !== 'registrationWaiting') return;
-    if (!tour.isPracticeReady) return;
-
-    const targetTime = new Date(timer.currentTime);
-    targetTime.setHours(8, 30, 0, 0);
-
-    if (timer.currentTime.getTime() >= targetTime.getTime()) {
-      tour.setStep('registrationCheck');
-    }
-  }, [
-    isTourActive,
-    timer.currentTime,
-    tour,
-    tour.currentStep,
-    tour.isPracticeReady,
-  ]);
+    if (currentStep !== 'registrationWaiting') return;
+    const start = new Date(timer.currentTime);
+    start.setHours(8, 30, 0, 0);
+    if (!pipWindow) setStep('registrationStart');
+    else if (timer.currentTime >= start) setStep('registrationCheck');
+  }, [currentStep, pipWindow, setStep, timer.currentTime]);
 
   const handleCourseSelect = (courseData: CourseData) => {
     if (isTourActive) {
       if (tour.currentStep === 'registrationCheck') {
-        tour.selectRegistrationCourse();
         tour.setStep('registrationCaptcha');
       }
       return;
@@ -219,24 +216,20 @@ export default function Registration() {
   };
 
   const handleCaptchaChange = (value: string) => {
-    if (isTourActive) {
-      tour.setCaptchaInput(value);
-      if (
-        tour.currentStep === 'registrationCaptcha' &&
-        value.replace(/\D/g, '').length > 0
-      ) {
-        tour.setStep('registrationSubmit');
-      }
-      return;
-    }
-
     captcha.setCaptchaInput(value);
+    if (currentStep !== 'registrationCaptcha') return;
+    const digits = value.replace(/\D/g, '');
+    if (digits.length < 2) tour.setError('');
+    else if (digits === captcha.captchaDigits.map((d) => d.value).join('')) {
+      tour.setStep('registrationSubmit');
+    } else {
+      tour.setError('숫자가 일치하지 않습니다. 두 자리를 다시 입력해 주세요.');
+    }
   };
 
   const handleSubmit = () => {
     if (isTourActive) {
       if (tour.currentStep === 'registrationSubmit') {
-        tour.markRegistrationSucceeded();
         tour.setStep('registrationGoHistory');
       }
       return;
@@ -281,9 +274,11 @@ export default function Registration() {
             <select
               className="mobilePracticeDropdown"
               value={timer.startOffset}
-              onChange={(e) => handleTimerChange(Number(e.target.value))}
+              onChange={(e) => timer.setStartOffset(Number(e.target.value))}
             >
-              <option value={0} disabled hidden>연습 시작 설정</option>
+              <option value={0} disabled hidden>
+                연습 시작 설정
+              </option>
               <option value={60}>60초 전</option>
               <option value={30}>30초 전</option>
               <option value={15}>15초 전</option>
@@ -386,7 +381,8 @@ export default function Registration() {
                       <span className="regEmptyStepNum">3</span>
                       <span className="regEmptyStepText">
                         <strong>이 페이지에서 연습 시작</strong>
-                        오른쪽 연습 모드 버튼으로 실전처럼 수강신청을 연습합니다.
+                        오른쪽 연습 모드 버튼으로 실전처럼 수강신청을
+                        연습합니다.
                       </span>
                     </li>
                   </ol>
@@ -410,14 +406,16 @@ export default function Registration() {
                         courseData={c}
                         isSelected={
                           isTourActive
-                            ? tour.hasSelectedRegistrationCourse
+                            ? [
+                                'registrationCaptcha',
+                                'registrationSubmit',
+                                'registrationGoHistory',
+                              ].includes(tour.currentStep ?? '')
                             : courseSelection.selectedCourseId === c.course.id
                         }
                         onSelect={() => handleCourseSelect(c)}
                         checkDataTourId={
-                          isTourActive
-                            ? 'registration-course-check'
-                            : undefined
+                          isTourActive ? 'registration-course-check' : undefined
                         }
                       />
                     ))}
@@ -429,7 +427,10 @@ export default function Registration() {
 
           <div className="regRightColumn">
             <div className="regFloatingBox">
-              <div className="regCaptchaRow">
+              <div
+                className="regCaptchaRow"
+                data-tour-id="registration-captcha"
+              >
                 <div className="regCaptchaDisplay">
                   {captcha.captchaDigits.map((digit, index) => (
                     <span
@@ -451,11 +452,10 @@ export default function Registration() {
                     placeholder="입 력"
                     name="captchaInput"
                     autoComplete="off"
-                    value={
-                      isTourActive ? tour.captchaInput : captcha.captchaInput
-                    }
+                    value={captcha.captchaInput}
                     onChange={(e) => handleCaptchaChange(e.target.value)}
-                    data-tour-id="registration-captcha-input"
+                    aria-label="인증번호 두 자리"
+                    maxLength={2}
                   />
                 </div>
               </div>
@@ -474,7 +474,6 @@ export default function Registration() {
                 className={`practiceToggleBtn ${pipWindow ? 'active' : ''}`}
                 onClick={handlePracticeStartClick}
                 disabled={timer.isCooldown}
-                aria-label="연습 시작 시간 설정"
                 data-tour-id="registration-start"
                 style={{
                   cursor: timer.isCooldown ? 'not-allowed' : 'pointer',
@@ -488,24 +487,29 @@ export default function Registration() {
                     ? '연습 종료 (Stop)'
                     : '연습 모드 (Start)'}
               </button>
-              <select
-                className="timeSettingDropdown"
-                value={timer.startOffset}
-                onChange={(e) => handleTimerChange(Number(e.target.value))}
-                data-tour-id="registration-timer"
-              >
-                <option value={0} disabled hidden>
-                  연습 시작 설정
-                </option>
-                <option value={60}>60초 전</option>
-                <option value={30}>30초 전</option>
-                <option value={15}>15초 전</option>
-              </select>
-              <p className="timeSettingInfo">
-                ※ 타이머 기본값: 30초전
-                <br />
-                (8시 29분 30초)
-              </p>
+              {!isTourActive && (
+                <>
+                  <select
+                    className="timeSettingDropdown"
+                    value={timer.startOffset}
+                    onChange={(e) =>
+                      timer.setStartOffset(Number(e.target.value))
+                    }
+                  >
+                    <option value={0} disabled hidden>
+                      연습 시작 설정
+                    </option>
+                    <option value={60}>60초 전</option>
+                    <option value={30}>30초 전</option>
+                    <option value={15}>15초 전</option>
+                  </select>
+                  <p className="timeSettingInfo">
+                    ※ 타이머 기본값: 30초전
+                    <br />
+                    (8시 29분 30초)
+                  </p>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -534,15 +538,12 @@ export default function Registration() {
               placeholder="입 력"
               name="mobileCaptchaInput"
               autoComplete="off"
-              value={isTourActive ? tour.captchaInput : captcha.captchaInput}
+              value={captcha.captchaInput}
               onChange={(e) => handleCaptchaChange(e.target.value)}
             />
           </div>
         </div>
-        <button
-          className="regMobileSubmitBtn"
-          onClick={handleSubmit}
-        >
+        <button className="regMobileSubmitBtn" onClick={handleSubmit}>
           수강신청
         </button>
       </div>

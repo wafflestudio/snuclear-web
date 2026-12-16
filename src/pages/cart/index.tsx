@@ -10,13 +10,17 @@ import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
 import { TimeTable } from '@widgets/timetable';
 import { formatSchedule } from '@shared/lib/timeUtils';
-import { createTutorialPreEnroll, useTourStore } from '@features/tour';
+import {
+  tutorialCourse,
+  createTutorialPreEnroll,
+  useTourStore,
+} from '@features/tour';
 import './cart.css';
 
 export default function Cart() {
   const tour = useTourStore();
-  const isTourActive = tour.isActive;
-  const { data, isLoading } = useCartQuery();
+  const isTourActive = tour.currentStep !== null;
+  const { data, isLoading } = useCartQuery(false, !isTourActive);
   const isDisplayLoading = isTourActive ? false : isLoading;
   const cartCourses = useMemo(
     () =>
@@ -36,8 +40,8 @@ export default function Cart() {
     openModal,
     closeModal,
   } = useModalStore();
-  const isNoCourseSelectedOpen = useModalStore(
-    (state) => state.openModals.has('cart/noCourseSelected')
+  const isNoCourseSelectedOpen = useModalStore((state) =>
+    state.openModals.has('cart/noCourseSelected')
   );
 
   const [selectedCourses, setSelectedCourses] = useState<Set<number>>(
@@ -97,23 +101,6 @@ export default function Cart() {
   };
 
   const handleCartCountChange = async (courseId: number, newValue: string) => {
-    if (isTourActive) {
-      const newCount = parseInt(newValue);
-      const targetCourse = cartCourses.find(
-        (item) => item.course.id === courseId
-      );
-
-      if (
-        targetCourse &&
-        !isNaN(newCount) &&
-        newCount > targetCourse.course.quota
-      ) {
-        tour.setCartOverQuota();
-        tour.setStep('cartGoRegistration');
-      }
-      return;
-    }
-
     const newCount = parseInt(newValue);
     if (isNaN(newCount) || newCount < 0) {
       return;
@@ -133,6 +120,23 @@ export default function Cart() {
   };
 
   const commitCartCount = async (courseId: number, rawValue: string) => {
+    if (isTourActive) {
+      const count = Number(rawValue);
+      if (!Number.isSafeInteger(count) || count <= tutorialCourse.quota) {
+        tour.setError(
+          `정원 ${tutorialCourse.quota}명보다 큰 수를 입력해 주세요.`
+        );
+        return;
+      }
+      useTourStore.setState({
+        cartCount: count,
+        currentStep: 'cartGoRegistration',
+        error: '',
+      });
+      clearDraftCount(courseId);
+      return;
+    }
+
     if (rawValue === '') {
       clearDraftCount(courseId);
       return;
@@ -318,6 +322,7 @@ export default function Cart() {
                               value={getDraftCount(item.course.id, item.cartCount)}
                               onChange={(e) => {
                                 e.stopPropagation();
+                                if (tour.error) tour.setError('');
                                 setDraftCount(item.course.id, e.target.value);
                               }}
                               onBlur={(e) => {

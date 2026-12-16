@@ -9,9 +9,9 @@ import './enrollmentHistory.css';
 
 export default function EnrollmentHistory() {
   const tour = useTourStore();
-  const isTourResult = tour.isActive && tour.currentStep === 'historyResult';
-  const { data: enrolledData, isLoading: isEnrolledLoading } = useEnrolledCoursesQuery();
-  const { data: cartData, isLoading: isCartLoading } = useCartQuery();
+  const isTourResult = tour.currentStep === 'historyResult';
+  const { data: enrolledData, isLoading: isEnrolledLoading } = useEnrolledCoursesQuery(!isTourResult);
+  const { data: cartData, isLoading: isCartLoading } = useCartQuery(false, !isTourResult);
 
   const isLoading = isTourResult ? false : isEnrolledLoading || isCartLoading;
 

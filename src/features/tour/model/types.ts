@@ -1,12 +1,10 @@
 export type TourStep =
-  | 'searchIntro'
   | 'searchType'
   | 'searchCheck'
   | 'searchAddToCart'
   | 'searchGoToCart'
   | 'cartCount'
   | 'cartGoRegistration'
-  | 'registrationTimer'
   | 'registrationStart'
   | 'registrationWaiting'
   | 'registrationCheck'

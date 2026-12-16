@@ -34,5 +34,3 @@ export const createTutorialPreEnroll = (
   course: tutorialCourse,
   cartCount,
 });
-
-export const getTutorialOverQuotaCount = () => tutorialCourse.quota + 1;
