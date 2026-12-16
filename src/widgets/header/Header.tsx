@@ -40,7 +40,7 @@ export default function Header({
     if (tour.currentStep) {
       if (tour.currentStep !== 'searchType') return;
       if (query !== TOUR_KEYWORD) {
-        tour.setError(`과목명을 ‘${TOUR_KEYWORD}’으로 입력해 주세요.`);
+        tour.setError(`과목명을 ‘${TOUR_KEYWORD}’로 입력해 주세요.`);
         searchInputRef.current?.select();
         return;
       }

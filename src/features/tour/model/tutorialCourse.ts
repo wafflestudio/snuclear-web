@@ -1,7 +1,7 @@
 import type { CourseDetailResponse } from '@entities/course';
 import type { PreEnrollCourseResponse } from '@features/cart-management';
 
-export const TOUR_KEYWORD = '미시경제이론';
+export const TOUR_KEYWORD = '경제';
 export const TOUR_PRE_ENROLL_ID = 9260720;
 
 export const tutorialCourse: CourseDetailResponse = {

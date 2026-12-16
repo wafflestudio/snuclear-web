@@ -24,7 +24,7 @@ const steps: Record<
   searchType: [
     search,
     'header-search-box',
-    `‘${TOUR_KEYWORD}’을 입력한 뒤 Enter를 누르세요.`,
+    `‘${TOUR_KEYWORD}’를 입력한 뒤 Enter를 누르세요.`,
   ],
   searchCheck: [
     search,
