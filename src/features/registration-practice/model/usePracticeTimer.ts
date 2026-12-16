@@ -19,6 +19,7 @@ export interface UsePracticeTimerReturn {
   setStartOffset: (offset: number) => void;
   isRunning: boolean;
   isCooldown: boolean;
+  startClock: (secondsBeforeStart: number) => void;
   handleStartPractice: () => Promise<void>;
   handleStopPractice: (isManual?: boolean) => Promise<void>;
   handleToggleWithCooldown: () => void;
@@ -65,8 +66,7 @@ export function usePracticeTimer({
     virtualOffset: 0,
   });
 
-  const startTimerAndPip = async () => {
-    const offsetSeconds = startOffset === 0 ? 30 : startOffset;
+  const startClock = (offsetSeconds: number) => {
     const virtualStart = new Date();
     virtualStart.setHours(8, 30, 0, 0);
     virtualStart.setSeconds(virtualStart.getSeconds() - offsetSeconds);
@@ -75,8 +75,6 @@ export function usePracticeTimer({
     practiceState.current.virtualOffset = virtualStart.getTime();
 
     setCurrentTime(virtualStart);
-    practiceState.current.isRunning = true;
-    openWindow();
   };
 
   const handleStopPractice = async (isManual = false) => {
@@ -117,7 +115,9 @@ export function usePracticeTimer({
 
       // 백엔드와 시간 동기화를 위해 offset만큼 delay 후 PIP 창 열기
       setTimeout(() => {
-        startTimerAndPip();
+        startClock(startOffset || 30);
+        practiceState.current.isRunning = true;
+        void openWindow();
       }, randomOffsetMs);
     };
 
@@ -179,7 +179,8 @@ export function usePracticeTimer({
       setCurrentTime(nextTime);
 
       if (nextTime.getHours() === 8 && nextTime.getMinutes() >= 33) {
-        handleStopPractice(false);
+        if (state.isRunning) void handleStopPractice(false);
+        else closeWindow();
         return;
       }
 
@@ -226,6 +227,7 @@ export function usePracticeTimer({
     setStartOffset,
     isRunning: practiceState.current.isRunning,
     isCooldown,
+    startClock,
     handleStartPractice,
     handleStopPractice,
     handleToggleWithCooldown,
