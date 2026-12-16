@@ -10,11 +10,27 @@ import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
 import { TimeTable } from '@widgets/timetable';
 import { formatSchedule } from '@shared/lib/timeUtils';
+import {
+  tutorialCourse,
+  createTutorialPreEnroll,
+  useTourStore,
+} from '@features/tour';
 import './cart.css';
 
 export default function Cart() {
-  const { data, isLoading } = useCartQuery();
-  const cartCourses = Array.isArray(data) ? data : [];
+  const tour = useTourStore();
+  const isTourActive = tour.currentStep !== null;
+  const { data, isLoading } = useCartQuery(false, !isTourActive);
+  const isDisplayLoading = isTourActive ? false : isLoading;
+  const cartCourses = useMemo(
+    () =>
+      isTourActive
+        ? [createTutorialPreEnroll(tour.cartCount)]
+        : Array.isArray(data)
+          ? data
+          : [],
+    [data, isTourActive, tour.cartCount]
+  );
   const deleteFromCartMutation = useDeleteFromCartMutation();
   const updateCartCountMutation = useUpdateCartCountMutation();
   const {
@@ -24,8 +40,8 @@ export default function Cart() {
     openModal,
     closeModal,
   } = useModalStore();
-  const isNoCourseSelectedOpen = useModalStore(
-    (state) => state.openModals.has('cart/noCourseSelected')
+  const isNoCourseSelectedOpen = useModalStore((state) =>
+    state.openModals.has('cart/noCourseSelected')
   );
 
   const [selectedCourses, setSelectedCourses] = useState<Set<number>>(
@@ -104,6 +120,23 @@ export default function Cart() {
   };
 
   const commitCartCount = async (courseId: number, rawValue: string) => {
+    if (isTourActive) {
+      const count = Number(rawValue);
+      if (!Number.isSafeInteger(count) || count <= tutorialCourse.quota) {
+        tour.setError(
+          `정원 ${tutorialCourse.quota}명보다 큰 수를 입력해 주세요.`
+        );
+        return;
+      }
+      useTourStore.setState({
+        cartCount: count,
+        currentStep: 'cartGoRegistration',
+        error: '',
+      });
+      clearDraftCount(courseId);
+      return;
+    }
+
     const parsed = parseInt(rawValue, 10);
     const nextCount = Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
 
@@ -164,7 +197,7 @@ export default function Cart() {
           </div>
 
           <div className={`cart-content-box${cartCourses.length > 0 ? ' has-items' : ''}`}>
-            {isLoading ? (
+            {isDisplayLoading ? (
               <div className="cart-empty-state">
                 <p className="cart-empty-title">로딩 중...</p>
               </div>
@@ -284,11 +317,15 @@ export default function Cart() {
                               value={getDraftCount(item.course.id, item.cartCount)}
                               onChange={(e) => {
                                 e.stopPropagation();
+                                if (tour.error) tour.setError('');
                                 setDraftCount(item.course.id, e.target.value);
                               }}
                               onBlur={(e) => {
                                 e.stopPropagation();
-                                commitCartCount(item.course.id, e.target.value);
+                                void commitCartCount(
+                                  item.course.id,
+                                  e.target.value
+                                );
                               }}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
@@ -297,6 +334,9 @@ export default function Cart() {
                                 }
                               }}
                               className="cartCountInput"
+                              data-tour-id={
+                                isTourActive ? 'cart-count' : undefined
+                              }
                               min="0"
                               aria-label={`${item.course.courseTitle} 담은 수`}
                             />

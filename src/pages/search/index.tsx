@@ -11,6 +11,7 @@ import type { CourseDetailResponse } from '@entities/course';
 import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
 import { Pagination } from '@shared/ui/Pagination';
+import { tutorialCourse, useTourStore } from '@features/tour';
 import {
   hasTimeConflict,
   extractTimeFromPlaceAndTime,
@@ -22,6 +23,8 @@ const PAGE_SIZE = 10;
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const tour = useTourStore();
+  const isTourActive = tour.currentStep !== null;
 
   const keyword = searchParams.get('query') || '';
   const currentPage = parseInt(searchParams.get('page') || '0', 10);
@@ -47,18 +50,23 @@ export default function SearchPage() {
   );
   const [isFloatingMenuOpen, setIsFloatingMenuOpen] = useState(false);
 
-  const { data: cartData } = useCartQuery();
-  const { data, isLoading, error } = useCourseSearchQuery({
-    query: keyword,
-    page: currentPage,
-    size: PAGE_SIZE,
-  });
+  const { data: cartData } = useCartQuery(false, !isTourActive);
+  const { data, isLoading, error } = useCourseSearchQuery(
+    {
+      query: keyword,
+      page: currentPage,
+      size: PAGE_SIZE,
+    },
+    !isTourActive
+  );
+  const isDisplayLoading = isTourActive ? false : isLoading;
+  const displayError = isTourActive ? null : error;
 
   const addToCartMutation = useAddToCartMutation();
 
-  const courses = data?.items ?? [];
-  const totalCount = data?.pageInfo.totalElements ?? 0;
-  const totalPages = data?.pageInfo.totalPages ?? 0;
+  const courses = isTourActive ? [tutorialCourse] : (data?.items ?? []);
+  const totalCount = isTourActive ? 1 : (data?.pageInfo.totalElements ?? 0);
+  const totalPages = isTourActive ? 1 : (data?.pageInfo.totalPages ?? 0);
 
   const setPage = (page: number) => {
     const newParams = new URLSearchParams(searchParams);
@@ -67,6 +75,11 @@ export default function SearchPage() {
   };
 
   const toggleCourseSelection = (courseId: number) => {
+    if (isTourActive && tour.currentStep === 'searchCheck') {
+      tour.setStep('searchAddToCart');
+      return;
+    }
+
     setSelectedCourses((prev) => {
       if (prev.has(courseId)) {
         return new Set();
@@ -77,6 +90,13 @@ export default function SearchPage() {
   };
 
   const handleAddToCart = async () => {
+    if (isTourActive) {
+      if (tour.currentStep === 'searchAddToCart') {
+        tour.setStep('searchGoToCart');
+      }
+      return;
+    }
+
     if (selectedCourses.size === 0) {
       openModal('search/noCourseSelected');
       return;
@@ -124,9 +144,7 @@ export default function SearchPage() {
           openModal('search/conflict');
           setSelectedCourses(new Set());
         } else {
-          alert(
-            `장바구니 추가 실패: ${err.data.message || '알 수 없는 오류'}`
-          );
+          alert(`장바구니 추가 실패: ${err.data.message || '알 수 없는 오류'}`);
         }
       } else {
         alert('장바구니 추가 중 네트워크 오류가 발생했습니다.');
@@ -137,15 +155,26 @@ export default function SearchPage() {
   return (
     <div className="searchPage">
       <WarningModal.Confirm
-        isOpen={isCartOpen}
-        onCancel={() => closeModal('search/cart')}
+        isOpen={isCartOpen || tour.currentStep === 'searchGoToCart'}
+        onCancel={() =>
+          isTourActive
+            ? tour.setStep('searchAddToCart')
+            : closeModal('search/cart')
+        }
         onConfirm={() => {
           closeModal('search/cart');
+          if (isTourActive && tour.currentStep === 'searchGoToCart') {
+            tour.setStep('cartCount');
+          }
           navigate('/cart');
         }}
         title="장바구니에 담겼습니다."
-        subtitle="지금 바로 장바구니로 이동하시겠습니까?"
-        cancelLabel="아니요, 괜찮습니다."
+        subtitle={
+          isTourActive
+            ? '‘장바구니로 이동’을 눌러 담은 수를 설정하세요.'
+            : '지금 바로 장바구니로 이동하시겠습니까?'
+        }
+        cancelLabel={isTourActive ? '이전 단계' : '아니요, 괜찮습니다.'}
         confirmLabel="장바구니로 이동"
       />
 
@@ -195,7 +224,9 @@ export default function SearchPage() {
             <span className="quote">'{keyword}'</span> 검색 결과
           </h2>
           <p className="searchCount">
-            <span className="countNum">{isLoading ? '...' : totalCount}</span>
+            <span className="countNum">
+              {isDisplayLoading ? '...' : totalCount}
+            </span>
             건의 교과목이 검색되었습니다.
           </p>
         </div>
@@ -240,21 +271,31 @@ export default function SearchPage() {
           <div className="searchLeftColumn">
             <hr className="blackLine" />
             <div className="resultListArea">
-              {isLoading && <p className="stateMessage">검색 중...</p>}
-              {error && (
+              {isDisplayLoading && <p className="stateMessage">검색 중...</p>}
+              {displayError && (
                 <p className="stateMessage error">강의 검색에 실패했습니다.</p>
               )}
-              {!isLoading && !error && courses.length === 0 && keyword && (
-                <p className="stateMessage">검색 결과가 없습니다.</p>
-              )}
-              {!isLoading &&
+              {!isDisplayLoading &&
+                !displayError &&
+                courses.length === 0 &&
+                keyword && (
+                  <p className="stateMessage">검색 결과가 없습니다.</p>
+                )}
+              {!isDisplayLoading &&
                 courses.map((course: CourseDetailResponse) => (
                   <SearchCourseItem
                     key={course.id}
                     course={course}
-                    isSelected={selectedCourses.has(course.id)}
-                    cartCount={0}
+                    isSelected={
+                      isTourActive
+                        ? tour.currentStep !== 'searchCheck'
+                        : selectedCourses.has(course.id)
+                    }
+                    cartCount={isTourActive ? tour.cartCount : 0}
                     onSelect={() => toggleCourseSelection(course.id)}
+                    checkDataTourId={
+                      isTourActive ? 'search-course-check' : undefined
+                    }
                   />
                 ))}
             </div>
@@ -269,7 +310,7 @@ export default function SearchPage() {
               </p>
             </div>
 
-            {!isLoading && !error && (
+            {!isDisplayLoading && !displayError && (
               <Pagination
                 currentPage={currentPage}
                 totalPages={totalPages}
@@ -289,6 +330,7 @@ export default function SearchPage() {
               <button
                 className="floatBtn fillBlueBtn"
                 onClick={handleAddToCart}
+                data-tour-id="search-add-cart"
               >
                 장바구니 담기
               </button>

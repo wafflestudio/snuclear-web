@@ -1,0 +1,90 @@
+.tourIntroCheck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 18px;
+  font-size: 14px;
+  color: #555;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+
+.tourLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+}
+
+.tourFocusRing {
+  position: fixed;
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 100vmax rgba(0, 0, 0, 0.46);
+}
+
+.tourTooltip {
+  position: fixed;
+  background: white;
+  color: #222;
+  border-radius: 4px;
+  padding: 14px 18px 16px;
+  pointer-events: auto;
+  font-size: 15px;
+  line-height: 1.55;
+  word-break: keep-all;
+  box-shadow: 0 2px 8px #0002;
+}
+
+.tourTooltip.above {
+  transform: translateY(-100%);
+}
+.tourArrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  top: -6px;
+  background: white;
+  transform: translateX(-50%) rotate(45deg);
+}
+.above .tourArrow {
+  top: auto;
+  bottom: -6px;
+}
+.tourTooltip strong {
+  font-size: 14px;
+  color: #154898;
+}
+.tourTooltip p {
+  margin: 6px 0 0;
+}
+.tourError {
+  color: #b3261e;
+}
+.tourTooltip button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+}
+.tourTooltip .tourExit {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  padding: 6px 8px;
+  color: #555;
+  font-size: 13px;
+}
+.tourExit:hover {
+  text-decoration: underline;
+}
+.tourTooltip .tourFinish {
+  width: 100%;
+  background: #154898;
+  color: white;
+  padding: 8px;
+  margin-top: 12px;
+  border-radius: 3px;
+}

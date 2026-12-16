@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@features/auth';
+import { TOUR_KEYWORD, useIsDesktop, useTourStore } from '@features/tour';
 import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
 import { MobilePageNav } from '@widgets/mobile-page-nav';
@@ -11,10 +12,15 @@ interface HeaderProps {
   onToggleSideMenu: () => void;
 }
 
-export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) {
+export default function Header({
+  handleLogout,
+  onToggleSideMenu,
+}: HeaderProps) {
   const loc = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isDesktop = useIsDesktop();
+  const tour = useTourStore();
   const {
     showLoginWarning,
     showNotSupported,
@@ -29,7 +35,17 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
   const mobileSearchInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleSearch = () => {
-    const query = searchInputRef.current?.value || '';
+    const query = searchInputRef.current?.value.trim() || '';
+
+    if (tour.currentStep) {
+      if (tour.currentStep !== 'searchType') return;
+      if (query !== TOUR_KEYWORD) {
+        tour.setError(`과목명을 ‘${TOUR_KEYWORD}’로 입력해 주세요.`);
+        searchInputRef.current?.select();
+        return;
+      }
+      tour.setStep('searchCheck');
+    }
     navigate(`/search?query=${encodeURIComponent(query)}`);
     window.scrollTo(0, 0);
   };
@@ -42,13 +58,13 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       handleSearch();
     }
   };
 
   const handleMobileKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       handleMobileSearch();
     }
   };
@@ -63,6 +79,28 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
       e.preventDefault();
       openLoginWarning();
     }
+  };
+
+  const handleTourStart = () => {
+    tour.start();
+    navigate('/');
+    window.scrollTo(0, 0);
+  };
+
+  const handleRegistrationNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>
+  ) => {
+    if (tour.currentStep === 'cartGoRegistration')
+      tour.setStep('registrationStart');
+    else handleProtectedClick(e);
+  };
+
+  const handleEnrollmentHistoryNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>
+  ) => {
+    if (tour.currentStep === 'registrationGoHistory')
+      tour.setStep('historyResult');
+    else handleProtectedClick(e);
   };
 
   useEffect(() => {
@@ -112,7 +150,7 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
           </Link>
 
           <div className="searchArea">
-            <div className="searchBox">
+            <div className="searchBox" data-tour-id="header-search-box">
               <select className="searchSelect" aria-hidden="true" disabled>
                 <option>Search</option>
               </select>
@@ -120,9 +158,19 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
                 className="searchInput"
                 name="search"
                 autoComplete="off"
-                placeholder="전체 강좌 검색은 돋보기 버튼을 클릭하세요"
+                placeholder={
+                  tour.currentStep === 'searchType'
+                    ? TOUR_KEYWORD
+                    : '전체 강좌 검색은 돋보기 버튼을 클릭하세요'
+                }
                 ref={searchInputRef}
                 onKeyDown={handleKeyDown}
+                key={tour.currentStep === 'searchType' ? 'tutorial' : 'normal'}
+                onChange={() => {
+                  if (tour.currentStep === 'searchType' && tour.error)
+                    tour.setError('');
+                }}
+                data-tour-id="header-search-input"
               />
               <button
                 className="iconBtn"
@@ -147,6 +195,7 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
               <button
                 className="iconBtn"
                 aria-label="필터"
+                disabled={tour.currentStep === 'searchType'}
                 onClick={() => openNotSupported()}
               >
                 <svg
@@ -264,7 +313,11 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
             </svg>
           </button>
           <div className="mobileSearchBarInner">
-            <select className="mobileSearchBarSelect" aria-hidden="true" disabled>
+            <select
+              className="mobileSearchBarSelect"
+              aria-hidden="true"
+              disabled
+            >
               <option>교과목명</option>
             </select>
             <input
@@ -339,14 +392,16 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
             <Link
               className={`gnbItem ${loc.pathname === '/registration' ? 'active' : ''}`}
               to="/registration"
-              onClick={handleProtectedClick}
+              onClick={handleRegistrationNavClick}
+              data-tour-id="nav-registration"
             >
               수강신청
             </Link>
             <Link
               className={`gnbItem ${loc.pathname === '/enrollment-history' ? 'active' : ''}`}
               to="/enrollment-history"
-              onClick={handleProtectedClick}
+              onClick={handleEnrollmentHistoryNavClick}
+              data-tour-id="nav-enrollment-history"
             >
               수강신청내역
             </Link>
@@ -363,6 +418,15 @@ export default function Header({ handleLogout, onToggleSideMenu }: HeaderProps) 
             >
               리더보드
             </Link>
+            {isDesktop && !user?.admin && (
+              <button
+                type="button"
+                className="gnbItem gnbButton"
+                onClick={handleTourStart}
+              >
+                튜토리얼
+              </button>
+            )}
           </nav>
         </div>
       </div>

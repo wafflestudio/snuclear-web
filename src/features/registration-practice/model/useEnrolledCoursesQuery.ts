@@ -6,8 +6,9 @@ export const enrolledCoursesKeys = {
   list: () => [...enrolledCoursesKeys.all, 'list'] as const,
 };
 
-export function useEnrolledCoursesQuery() {
+export function useEnrolledCoursesQuery(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: enrolledCoursesKeys.list(),
     queryFn: async () => {
       const response = await getEnrolledCoursesApi();

@@ -19,6 +19,7 @@ export interface UsePracticeTimerReturn {
   setStartOffset: (offset: number) => void;
   isRunning: boolean;
   isCooldown: boolean;
+  startClock: (secondsBeforeStart: number) => void;
   handleStartPractice: () => Promise<void>;
   handleStopPractice: (isManual?: boolean) => Promise<void>;
   handleToggleWithCooldown: () => void;
@@ -26,11 +27,18 @@ export interface UsePracticeTimerReturn {
 }
 
 interface PracticeState {
+  disposed: boolean;
+  starting: boolean;
   timerId: number | undefined;
   isRunning: boolean;
   startTime: number;
   virtualOffset: number;
 }
+
+const endSessionOnLeave = () =>
+  practiceEndApi().catch((error) => {
+    console.error('세션 자동 종료 실패:', error);
+  });
 
 const getTimeOption = (offset: number): VirtualStartTimeOption => {
   const optionMap: Record<number, VirtualStartTimeOption> = {
@@ -59,14 +67,15 @@ export function usePracticeTimer({
   const [isCooldown, setIsCooldown] = useState(false);
 
   const practiceState = useRef<PracticeState>({
+    disposed: false,
+    starting: false,
     timerId: undefined,
     isRunning: false,
     startTime: 0,
     virtualOffset: 0,
   });
 
-  const startTimerAndPip = async () => {
-    const offsetSeconds = startOffset === 0 ? 30 : startOffset;
+  const startClock = (offsetSeconds: number) => {
     const virtualStart = new Date();
     virtualStart.setHours(8, 30, 0, 0);
     virtualStart.setSeconds(virtualStart.getSeconds() - offsetSeconds);
@@ -75,8 +84,6 @@ export function usePracticeTimer({
     practiceState.current.virtualOffset = virtualStart.getTime();
 
     setCurrentTime(virtualStart);
-    practiceState.current.isRunning = true;
-    openWindow();
   };
 
   const handleStopPractice = async (isManual = false) => {
@@ -108,28 +115,43 @@ export function usePracticeTimer({
   };
 
   const handleStartPractice = async () => {
+    const state = practiceState.current;
+    if (state.starting) return;
+    state.starting = true;
     // 매크로 방지용 랜덤 offset 생성 (0~999ms)
     const randomOffsetMs = Math.floor(Math.random() * 1000);
 
     const startPracticeWithOffset = async () => {
       const virtualStartTimeOption = getTimeOption(startOffset);
       await practiceStartApi({ virtualStartTimeOption, randomOffsetMs });
+      if (state.disposed) {
+        await endSessionOnLeave();
+        return;
+      }
 
+      state.isRunning = true;
       // 백엔드와 시간 동기화를 위해 offset만큼 delay 후 PIP 창 열기
-      setTimeout(() => {
-        startTimerAndPip();
+      state.timerId = window.setTimeout(async () => {
+        startClock(startOffset || 30);
+        const clock = await openWindow();
+        if (state.disposed) clock?.close();
+        state.starting = false;
       }, randomOffsetMs);
     };
 
     try {
       await startPracticeWithOffset();
     } catch (error) {
+      if (state.disposed) return;
       if (isApiError(error)) {
         if (error.status === 409) {
           try {
             await practiceEndApi();
+            if (state.disposed) return;
             await startPracticeWithOffset();
+            return;
           } catch {
+            if (state.disposed) return;
             alert('이미 연습 중인 상태를 종료하는 데 실패했습니다.');
           }
         } else {
@@ -140,6 +162,7 @@ export function usePracticeTimer({
       } else {
         alert('연습 시작 중 네트워크 오류가 발생했습니다.');
       }
+      state.starting = false;
     }
   };
 
@@ -179,7 +202,8 @@ export function usePracticeTimer({
       setCurrentTime(nextTime);
 
       if (nextTime.getHours() === 8 && nextTime.getMinutes() >= 33) {
-        handleStopPractice(false);
+        if (state.isRunning) void handleStopPractice(false);
+        else closeWindow();
         return;
       }
 
@@ -205,7 +229,9 @@ export function usePracticeTimer({
   // Cleanup on unmount
   useEffect(() => {
     const state = practiceState.current;
+    state.disposed = false;
     return () => {
+      state.disposed = true;
       if (state.isRunning) {
         if (state.timerId) {
           clearTimeout(state.timerId);
@@ -213,9 +239,7 @@ export function usePracticeTimer({
 
         state.isRunning = false;
 
-        practiceEndApi().catch((error) => {
-          console.error('세션 자동 종료 실패:', error);
-        });
+        void endSessionOnLeave();
       }
     };
   }, []);
@@ -226,6 +250,7 @@ export function usePracticeTimer({
     setStartOffset,
     isRunning: practiceState.current.isRunning,
     isCooldown,
+    startClock,
     handleStartPractice,
     handleStopPractice,
     handleToggleWithCooldown,
