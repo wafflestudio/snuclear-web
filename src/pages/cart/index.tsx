@@ -137,11 +137,6 @@ export default function Cart() {
       return;
     }
 
-    if (rawValue === '') {
-      clearDraftCount(courseId);
-      return;
-    }
-
     const parsed = parseInt(rawValue, 10);
     const nextCount = Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
 

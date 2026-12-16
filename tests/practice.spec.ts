@@ -43,3 +43,25 @@ test('연습 시작 응답 전에 튜토리얼로 이동하면 세션만 종료�
   ]);
   expect(page.context().pages()).toHaveLength(1);
 });
+
+test('일반 장바구니에서 담은 수를 지우면 0으로 저장한다', async ({ page }) => {
+  const item = {
+    preEnrollId: 1,
+    cartCount: 72,
+    course: { id: 47, courseTitle: '통계학', quota: 60, placeAndTime: '{}' },
+  };
+  await page.route('**/api/pre-enrolls?*', (route) =>
+    route.fulfill({ json: [item] })
+  );
+  await page.route('**/api/pre-enrolls/47/cart-count', (route) => {
+    item.cartCount = route.request().postDataJSON().cartCount;
+    return route.fulfill({ json: item });
+  });
+  await page.goto('http://127.0.0.1:5173/cart', { waitUntil: 'domcontentloaded' });
+  const input = page.getByLabel('통계학 담은 수', { exact: true });
+  await expect(input).toHaveValue('72');
+  await input.fill('');
+  await input.press('Enter');
+  await expect.poll(() => item.cartCount).toBe(0);
+  await expect(input).toHaveValue('0');
+});
