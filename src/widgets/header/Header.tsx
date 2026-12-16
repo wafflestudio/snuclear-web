@@ -82,10 +82,6 @@ export default function Header({
   };
 
   const handleTourStart = () => {
-    if (!user) {
-      openLoginWarning();
-      return;
-    }
     tour.start();
     navigate('/');
     window.scrollTo(0, 0);

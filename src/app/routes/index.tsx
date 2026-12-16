@@ -15,8 +15,10 @@ import NoticesPage from '@pages/notices';
 import NoticeDetailPage from '@pages/notices/NoticeDetailPage';
 import SessionSharePage from '@pages/session-share';
 import { RequireAuth, RequireAdmin } from '@features/auth';
+import { useTourStore } from '@features/tour';
 
 export function AppRoutes() {
+  const step = useTourStore((state) => state.currentStep);
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
@@ -26,25 +28,37 @@ export function AppRoutes() {
       <Route
         path="/cart"
         element={
-          <RequireAuth>
+          step?.startsWith('cart') ? (
             <Cart />
-          </RequireAuth>
+          ) : (
+            <RequireAuth>
+              <Cart />
+            </RequireAuth>
+          )
         }
       />
       <Route
         path="/registration"
         element={
-          <RequireAuth>
+          step?.startsWith('registration') ? (
             <Registration />
-          </RequireAuth>
+          ) : (
+            <RequireAuth>
+              <Registration />
+            </RequireAuth>
+          )
         }
       />
       <Route
         path="/enrollment-history"
         element={
-          <RequireAuth>
+          step === 'historyResult' ? (
             <EnrollmentHistory />
-          </RequireAuth>
+          ) : (
+            <RequireAuth>
+              <EnrollmentHistory />
+            </RequireAuth>
+          )
         }
       />
       <Route path="/leaderboard" element={<LeaderBoard />} />

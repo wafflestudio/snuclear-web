@@ -87,7 +87,7 @@ export function TourController() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const eligible = useIsDesktop() && !!user && !user.admin;
+  const eligible = useIsDesktop() && !user?.admin;
   const [hideAgain, setHideAgain] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [exiting, setExiting] = useState(false);
@@ -95,7 +95,7 @@ export function TourController() {
   const { data } = useQuery({
     queryKey: ['tour', 'status', user?.id],
     queryFn: async () => (await getTourStatusApi()).data,
-    enabled: eligible,
+    enabled: eligible && !!user,
     retry: 1,
     refetchOnWindowFocus: false,
   });
@@ -128,6 +128,7 @@ export function TourController() {
   }, [currentStep, eligible, pathname, navigate]);
 
   const saveCompletion = async () => {
+    if (!user) return;
     if (!data?.publishedAt) {
       setSaveFailed(true);
       return;
