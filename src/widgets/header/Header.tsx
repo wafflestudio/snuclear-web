@@ -5,6 +5,7 @@ import { TOUR_KEYWORD, useIsDesktop, useTourStore } from '@features/tour';
 import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
 import { MobilePageNav } from '@widgets/mobile-page-nav';
+import { supportsPractice } from '@shared/lib/practiceSupport';
 import './header.css';
 
 interface HeaderProps {
@@ -124,7 +125,7 @@ export default function Header({
   }, [loc.pathname, loc.search]);
 
   return (
-    <header className="header">
+    <header className="header" data-tour-header={tour.currentStep}>
       <div className="headTop">
         <div className="containerX headTopGrid">
           <Link to="/" className="logoArea">
@@ -418,7 +419,7 @@ export default function Header({
             >
               리더보드
             </Link>
-            {isDesktop && !user?.admin && (
+            {isDesktop && supportsPractice && !user?.admin && (
               <button
                 type="button"
                 className="gnbItem gnbButton"

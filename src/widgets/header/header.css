@@ -480,3 +480,27 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  [data-tour-header='searchType']
+    :is(.logoArea, .mobileSearchBtn, .hamburgerBtn),
+  [data-tour-header='cartGoRegistration']
+    .gnbItem:not([data-tour-id='nav-registration']),
+  [data-tour-header='registrationGoHistory']
+    .gnbItem:not([data-tour-id='nav-enrollment-history']) {
+    display: none;
+  }
+
+  [data-tour-header='searchType'] .searchArea {
+    width: 100%;
+  }
+
+  [data-tour-header='searchType'] .searchBox {
+    display: flex;
+  }
+
+  [data-tour-header='cartGoRegistration'] .headBottom,
+  [data-tour-header='registrationGoHistory'] .headBottom {
+    display: block;
+  }
+}

@@ -31,6 +31,7 @@ import { useCartQuery } from '@features/cart-management';
 import { createTutorialPreEnroll, useTourStore } from '@features/tour';
 import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
+import { supportsPractice } from '@shared/lib/practiceSupport';
 import './registration.css';
 
 export default function Registration() {
@@ -71,7 +72,7 @@ export default function Registration() {
   const [isGuideOpen, setGuideOpen] = useState(false);
 
   const handlePracticeToggle = () => {
-    if (!pipWindow && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    if (!pipWindow && !supportsPractice) {
       setMobileWarningOpen(true);
       return;
     }
@@ -257,6 +258,7 @@ export default function Registration() {
         <div className="regMobilePracticeArea">
           <div className="mobilePracticeControls">
             <button
+              data-tour-id="registration-start"
               className={`mobilePracticeToggleBtn ${pipWindow ? 'active' : ''}`}
               onClick={handlePracticeStartClick}
               disabled={timer.isCooldown}
@@ -271,21 +273,25 @@ export default function Registration() {
                   ? '연습 종료 (Stop)'
                   : '연습 모드 (Start)'}
             </button>
-            <select
-              className="mobilePracticeDropdown"
-              value={timer.startOffset}
-              onChange={(e) => timer.setStartOffset(Number(e.target.value))}
-            >
-              <option value={0} disabled hidden>
-                연습 시작 설정
-              </option>
-              <option value={60}>60초 전</option>
-              <option value={30}>30초 전</option>
-              <option value={15}>15초 전</option>
-            </select>
+            {!isTourActive && (
+              <select
+                className="mobilePracticeDropdown"
+                value={timer.startOffset}
+                onChange={(e) => timer.setStartOffset(Number(e.target.value))}
+              >
+                <option value={0} disabled hidden>
+                  연습 시작 설정
+                </option>
+                <option value={60}>60초 전</option>
+                <option value={30}>30초 전</option>
+                <option value={15}>15초 전</option>
+              </select>
+            )}
           </div>
           <p className="mobilePracticeInfo">
-            ※ 타이머 기본값: 30초전 (8시 29분 30초)
+            {isTourActive
+              ? '튜토리얼은 신청 5초 전부터 시작합니다.'
+              : '※ 타이머 기본값: 30초전 (8시 29분 30초)'}
           </p>
         </div>
 
@@ -516,7 +522,10 @@ export default function Registration() {
       </div>
 
       <div className="regMobileBottomBar">
-        <div className="regMobileCaptchaGroup">
+        <div
+          data-tour-id="registration-captcha"
+          className="regMobileCaptchaGroup"
+        >
           <div className="regMobileCaptcha">
             {captcha.captchaDigits.map((digit, index) => (
               <span
@@ -537,13 +546,18 @@ export default function Registration() {
               className="regMobileCaptchaInput"
               placeholder="입 력"
               name="mobileCaptchaInput"
+              aria-label="인증번호 두 자리"
               autoComplete="off"
               value={captcha.captchaInput}
               onChange={(e) => handleCaptchaChange(e.target.value)}
             />
           </div>
         </div>
-        <button className="regMobileSubmitBtn" onClick={handleSubmit}>
+        <button
+          data-tour-id="registration-submit"
+          className="regMobileSubmitBtn"
+          onClick={handleSubmit}
+        >
           수강신청
         </button>
       </div>

@@ -9,6 +9,7 @@ import { useIsDesktop } from '../model/useIsDesktop';
 import { TOUR_KEYWORD, tutorialCourse } from '../model/tutorialCourse';
 import { useTourStore } from '../model/tourStore';
 import type { TourStep } from '../model/types';
+import { supportsPractice } from '@shared/lib/practiceSupport';
 import './tour.css';
 
 const search = '1 / 4　강좌 검색';
@@ -87,7 +88,8 @@ export function TourController() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const eligible = useIsDesktop() && !user?.admin;
+  const isDesktop = useIsDesktop();
+  const eligible = supportsPractice && !user?.admin;
   const [hideAgain, setHideAgain] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [exiting, setExiting] = useState(false);
@@ -198,7 +200,7 @@ export function TourController() {
             />
           ) : (
             <TourOverlay
-              key={pathname + currentStep}
+              key={pathname + currentStep + isDesktop}
               step={currentStep}
               onExit={() => setExiting(true)}
               onFinish={() => {
@@ -228,9 +230,9 @@ function TourOverlay({
   const [rect, setRect] = useState<DOMRect | null>(null);
 
   useLayoutEffect(() => {
-    const target = document.querySelector<HTMLElement>(
-      `[data-tour-id="${id}"]`
-    );
+    const target = Array.from(
+      document.querySelectorAll<HTMLElement>(`[data-tour-id="${id}"]`)
+    ).find((element) => element.getClientRects().length > 0);
     if (!target) return;
 
     // Keep keyboard and pointer interaction on the highlighted control.
@@ -286,7 +288,7 @@ function TourOverlay({
     };
   }, [id, step]);
 
-  const width = 312;
+  const width = Math.min(312, window.innerWidth - 24);
   const center = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
   const left = Math.max(
     12,

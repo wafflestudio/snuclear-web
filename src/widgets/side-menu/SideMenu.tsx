@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, useTimer } from '@features/auth';
+import { supportsPractice } from '@shared/lib/practiceSupport';
+import { useTourStore } from '@features/tour';
 import './sideMenu.css';
 
 interface SideMenuProps {
@@ -18,6 +20,7 @@ const NAV_ITEMS = [
 ];
 
 export default function SideMenu({ isOpen, onClose, onLogout }: SideMenuProps) {
+  const startTour = useTourStore((state) => state.start);
   const { user } = useAuth();
   const { timeLeft, extendLogin } = useTimer();
   const navigate = useNavigate();
@@ -111,6 +114,18 @@ export default function SideMenu({ isOpen, onClose, onLogout }: SideMenuProps) {
               {item.label}
             </button>
           ))}
+          {isOpen && supportsPractice && !user?.admin && (
+            <button
+              className="sideMenuNavItem"
+              onClick={() => {
+                startTour();
+                handleNavClick('/');
+                window.scrollTo(0, 0);
+              }}
+            >
+              튜토리얼
+            </button>
+          )}
         </nav>
 
         {user && (

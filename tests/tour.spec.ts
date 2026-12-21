@@ -1,11 +1,16 @@
 import { expect, test } from '@playwright/test';
 
-for (const loggedIn of [true, false]) {
-  test(`${loggedIn ? '회원' : '비회원'} 수강신청 튜토리얼은 예시 강좌만 사용한다`, async ({
+for (const [width, loggedIn] of [
+  [900, true],
+  [900, false],
+  [375, true],
+  [375, false],
+] as const) {
+  test(`${width}px ${loggedIn ? '회원' : '비회원'} 수강신청 튜토리얼은 예시 강좌만 사용한다`, async ({
     page,
   }) => {
     const requests: string[] = [];
-    await page.setViewportSize({ width: 900, height: 600 });
+    await page.setViewportSize({ width, height: 600 });
     if (loggedIn)
       await page.addInitScript(() => {
         sessionStorage.setItem(
@@ -32,12 +37,15 @@ for (const loggedIn of [true, false]) {
     await page.goto('http://127.0.0.1:5173/', {
       waitUntil: 'domcontentloaded',
     });
-    const target = (id: string) => page.locator(`[data-tour-id="${id}"]`);
+    const target = (id: string) =>
+      page.locator(`[data-tour-id="${id}"]:visible`);
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true });
+    if (!loggedIn && width <= 768) await button('메뉴 열기').click();
     await button(loggedIn ? '튜토리얼 시작' : '튜토리얼').click();
     await button('튜토리얼 종료').click();
     await button('종료하기').click();
+    if (width <= 768) await button('메뉴 열기').click();
     await button('튜토리얼').click();
     const search = target('header-search-input');
     await expect(search).toBeFocused();
@@ -47,6 +55,11 @@ for (const loggedIn of [true, false]) {
     await search.fill('경제');
     await search.press('Enter');
     await target('search-course-check').click();
+    if (width === 375 && loggedIn) {
+      await page.setViewportSize({ width: 900, height: 600 });
+      await expect(target('search-add-cart')).toBeVisible();
+      await page.setViewportSize({ width, height: 600 });
+    }
     await target('search-add-cart').click();
     await button('장바구니로 이동').click();
     const count = target('cart-count');
@@ -109,3 +122,15 @@ for (const loggedIn of [true, false]) {
     await expect(page.locator('.tourLayer')).toHaveCount(0);
   });
 }
+
+test('연습 미지원 기기는 넓은 창에서도 튜토리얼을 숨긴다', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({ userAgent: 'Mozilla/5.0 (iPad)' });
+  await page.goto('http://127.0.0.1:5173/', { waitUntil: 'domcontentloaded' });
+  await expect(
+    page.getByRole('navigation', { name: '메인 메뉴' })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '튜토리얼' })).toHaveCount(0);
+  await page.close();
+});

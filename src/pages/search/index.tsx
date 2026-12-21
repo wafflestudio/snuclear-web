@@ -376,7 +376,7 @@ export default function SearchPage() {
             </div>
           </div>
 
-          {!isFloatingMenuOpen ? (
+          {!isFloatingMenuOpen && tour.currentStep !== 'searchAddToCart' ? (
             <button
               className="mobile-float-btn"
               onClick={() => setIsFloatingMenuOpen(true)}
@@ -394,6 +394,7 @@ export default function SearchPage() {
               <button
                 className="floatBtn fillBlueBtn"
                 onClick={handleAddToCart}
+                data-tour-id="search-add-cart"
               >
                 장바구니 담기
               </button>
