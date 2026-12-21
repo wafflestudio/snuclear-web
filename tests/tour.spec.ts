@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-for (const [width, loggedIn] of [
+for (const [width, loggedIn, device] of [
   [900, true],
   [900, false],
-  [375, true],
+  [375, true, 'iPhone'],
+  [1024, false, 'iPad'],
   [375, false],
 ] as const) {
   test(`${width}px ${loggedIn ? '회원' : '비회원'} 수강신청 튜토리얼은 예시 강좌만 사용한다`, async ({
@@ -11,6 +12,10 @@ for (const [width, loggedIn] of [
   }) => {
     const requests: string[] = [];
     await page.setViewportSize({ width, height: 600 });
+    if (device)
+      await page.addInitScript((value) => {
+        Object.defineProperty(navigator, 'userAgent', { value });
+      }, device);
     if (loggedIn)
       await page.addInitScript(() => {
         sessionStorage.setItem(
@@ -53,7 +58,7 @@ for (const [width, loggedIn] of [
     await search.press('Enter');
     await expect(page.locator('.tourError')).toBeVisible();
     await search.fill('경제');
-    await search.press('Enter');
+    await button('검색').click();
     await target('search-course-check').click();
     if (width === 375 && loggedIn) {
       await page.setViewportSize({ width: 900, height: 600 });
@@ -68,28 +73,37 @@ for (const [width, loggedIn] of [
     await count.press('Enter');
     await expect(page.locator('.tourError')).toBeVisible();
     await count.fill('73');
-    await count.press('Enter');
+    await page.locator('.tourTooltip').click();
     await expect(count).toHaveValue('73');
     await target('nav-registration').click();
     await expect(page.locator('.timeSettingDropdown')).toBeHidden();
     await expect(page.locator('.tourTooltip')).toContainText(
       '15초, 30초, 60초'
     );
+    const inline = device || width <= 768;
     const openClock = async () => {
-      const opened = page.context().waitForEvent('page');
+      const opened = inline ? null : page.context().waitForEvent('page');
       await target('registration-start').click();
       return opened;
     };
     if (loggedIn) {
       const firstClock = await openClock();
-      await expect(firstClock.locator('.utck-window')).toBeVisible();
-      await firstClock.close();
+      if (firstClock) {
+        await expect(firstClock.locator('.utck-window')).toBeVisible();
+        await firstClock.close();
+      } else {
+        await expect(page.getByRole('timer')).toBeVisible();
+        await target('registration-start').click();
+      }
       await expect(target('registration-start')).toHaveText(
         '연습 모드 (Start)'
       );
     }
     const clock = await openClock();
-    const time = clock.locator('.utck-time-fg');
+    const time = clock
+      ? clock.locator('.utck-time-fg')
+      : page.getByRole('timer');
+    if (inline) expect(page.context().pages()).toHaveLength(1);
     await expect(time).toHaveText('08:29:55');
     await expect(button('대기 건너뛰기')).toHaveCount(0);
     await expect(time).toHaveText(/^08:30:/, { timeout: 8000 });
@@ -106,7 +120,7 @@ for (const [width, loggedIn] of [
     await expect(target('enrollment-result').locator('.c-title')).toHaveText(
       '경제'
     );
-    await expect.poll(() => clock.isClosed()).toBe(true);
+    if (clock) await expect.poll(() => clock.isClosed()).toBe(true);
     expect(requests).toEqual(loggedIn ? ['/api/tour/status'] : []);
     await button('튜토리얼 마치기').click();
     if (loggedIn)
@@ -122,15 +136,3 @@ for (const [width, loggedIn] of [
     await expect(page.locator('.tourLayer')).toHaveCount(0);
   });
 }
-
-test('연습 미지원 기기는 넓은 창에서도 튜토리얼을 숨긴다', async ({
-  browser,
-}) => {
-  const page = await browser.newPage({ userAgent: 'Mozilla/5.0 (iPad)' });
-  await page.goto('http://127.0.0.1:5173/', { waitUntil: 'domcontentloaded' });
-  await expect(
-    page.getByRole('navigation', { name: '메인 메뉴' })
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: '튜토리얼' })).toHaveCount(0);
-  await page.close();
-});

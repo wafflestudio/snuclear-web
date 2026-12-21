@@ -162,21 +162,17 @@ export default function Registration() {
   const handlePracticeStartClick = async () => {
     if (!isTourActive) return timer.handleToggleWithCooldown();
     if (currentStep === 'registrationWaiting') {
-      closeWindow();
+      timer.stopClock();
       return;
     }
     if (currentStep !== 'registrationStart') return;
 
-    const clock = await openWindow();
-    if (useTourStore.getState().currentStep !== 'registrationStart') {
-      clock?.close();
-      return;
-    }
-    if (!clock) {
+    const started = await timer.startClock(5);
+    if (useTourStore.getState().currentStep !== 'registrationStart') return;
+    if (!started) {
       tour.setError('팝업을 허용한 뒤 연습 모드를 다시 눌러 주세요.');
       return;
     }
-    timer.startClock(5);
     setStep('registrationWaiting');
   };
 
@@ -184,9 +180,9 @@ export default function Registration() {
     if (currentStep !== 'registrationWaiting') return;
     const start = new Date(timer.currentTime);
     start.setHours(8, 30, 0, 0);
-    if (!pipWindow) setStep('registrationStart');
+    if (!timer.isRunning) setStep('registrationStart');
     else if (timer.currentTime >= start) setStep('registrationCheck');
-  }, [currentStep, pipWindow, setStep, timer.currentTime]);
+  }, [currentStep, setStep, timer.currentTime, timer.isRunning]);
 
   const handleCourseSelect = (courseData: CourseData) => {
     if (isTourActive) {
@@ -253,7 +249,10 @@ export default function Registration() {
         </div>
 
         <div className="regMobilePracticeArea">
-          <div className="mobilePracticeControls">
+          <div
+            className="mobilePracticeControls"
+            data-tour-id="registration-clock"
+          >
             <button
               data-tour-id="registration-start"
               className={`mobilePracticeToggleBtn ${timer.isRunning ? 'active' : ''}`}
@@ -474,7 +473,7 @@ export default function Registration() {
               </button>
             </div>
 
-            <div className="practiceArea">
+            <div className="practiceArea" data-tour-id="registration-clock">
               <button
                 className={`practiceToggleBtn ${timer.isRunning ? 'active' : ''}`}
                 onClick={handlePracticeStartClick}
@@ -546,6 +545,7 @@ export default function Registration() {
               className="regMobileCaptchaInput"
               placeholder="입 력"
               name="mobileCaptchaInput"
+              inputMode="numeric"
               aria-label="인증번호 두 자리"
               autoComplete="off"
               value={captcha.captchaInput}

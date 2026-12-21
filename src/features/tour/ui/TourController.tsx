@@ -9,7 +9,6 @@ import { useIsDesktop } from '../model/useIsDesktop';
 import { TOUR_KEYWORD, tutorialCourse } from '../model/tutorialCourse';
 import { useTourStore } from '../model/tourStore';
 import type { TourStep } from '../model/types';
-import { supportsPracticeWindow } from '@shared/lib/practiceSupport';
 import './tour.css';
 
 const search = '1 / 4　강좌 검색';
@@ -25,7 +24,7 @@ const steps: Record<
   searchType: [
     search,
     'header-search-box',
-    `‘${TOUR_KEYWORD}’를 입력한 뒤 Enter를 누르세요.`,
+    `‘${TOUR_KEYWORD}’를 입력하고 돋보기 버튼을 누르세요.`,
   ],
   searchCheck: [
     search,
@@ -40,7 +39,7 @@ const steps: Record<
   cartCount: [
     cart,
     'cart-count',
-    `담은 수가 정원(${quota}명)을 넘어야 신청 연습을 할 수 있어요. ${quota + 1}을 입력하고 Enter를 누르세요.`,
+    `담은 수가 정원(${quota}명)을 넘어야 신청 연습을 할 수 있어요. ${quota + 1}을 입력하고 입력칸 밖을 누르세요.`,
   ],
   cartGoRegistration: [
     cart,
@@ -54,7 +53,7 @@ const steps: Record<
   ],
   registrationWaiting: [
     registration,
-    'registration-start',
+    'registration-clock',
     '시계가 08:30:00을 가리키면 강좌를 선택하세요.',
   ],
   registrationCheck: [
@@ -89,7 +88,7 @@ export function TourController() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isDesktop = useIsDesktop();
-  const eligible = supportsPracticeWindow && !user?.admin;
+  const eligible = !user?.admin;
   const [hideAgain, setHideAgain] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [exiting, setExiting] = useState(false);

@@ -5,7 +5,6 @@ import { TOUR_KEYWORD, useIsDesktop, useTourStore } from '@features/tour';
 import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
 import { MobilePageNav } from '@widgets/mobile-page-nav';
-import { supportsPracticeWindow } from '@shared/lib/practiceSupport';
 import './header.css';
 
 interface HeaderProps {
@@ -419,7 +418,7 @@ export default function Header({
             >
               리더보드
             </Link>
-            {isDesktop && supportsPracticeWindow && !user?.admin && (
+            {isDesktop && !user?.admin && (
               <button
                 type="button"
                 className="gnbItem gnbButton"

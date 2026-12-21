@@ -20,7 +20,8 @@ export interface UsePracticeTimerReturn {
   setStartOffset: (offset: number) => void;
   isRunning: boolean;
   isCooldown: boolean;
-  startClock: (secondsBeforeStart: number) => void;
+  startClock: (secondsBeforeStart: number) => Promise<boolean>;
+  stopClock: () => void;
   handleStartPractice: () => Promise<void>;
   handleStopPractice: (isManual?: boolean) => Promise<void>;
   handleToggleWithCooldown: () => void;
@@ -79,7 +80,7 @@ export function usePracticeTimer({
     virtualOffset: 0,
   });
 
-  const startClock = (offsetSeconds: number) => {
+  const startClock = async (offsetSeconds: number) => {
     const virtualStart = new Date();
     virtualStart.setHours(8, 30, 0, 0);
     virtualStart.setSeconds(virtualStart.getSeconds() - offsetSeconds);
@@ -88,6 +89,21 @@ export function usePracticeTimer({
     practiceState.current.virtualOffset = virtualStart.getTime();
 
     setCurrentTime(virtualStart);
+    if (
+      !supportsPracticeWindow ||
+      window.matchMedia('(max-width: 768px)').matches
+    ) {
+      setIsInline(true);
+      return true;
+    }
+    const clock = await openWindow();
+    if (practiceState.current.disposed) clock?.close();
+    return !!clock;
+  };
+
+  const stopClock = () => {
+    setIsInline(false);
+    closeWindow();
   };
 
   const handleStopPractice = async (isManual = false) => {
@@ -99,8 +115,7 @@ export function usePracticeTimer({
       practiceState.current.timerId = undefined;
     }
 
-    setIsInline(false);
-    closeWindow();
+    stopClock();
 
     try {
       await practiceEndApi();
@@ -135,16 +150,7 @@ export function usePracticeTimer({
       state.isRunning = true;
       // 백엔드와 시간 동기화를 위해 offset만큼 delay 후 시계 시작
       state.timerId = window.setTimeout(async () => {
-        startClock(startOffset || 30);
-        if (
-          !supportsPracticeWindow ||
-          window.matchMedia('(max-width: 768px)').matches
-        ) {
-          setIsInline(true);
-        } else {
-          const clock = await openWindow();
-          if (state.disposed) clock?.close();
-        }
+        await startClock(startOffset || 30);
         state.starting = false;
       }, randomOffsetMs);
     };
@@ -211,7 +217,7 @@ export function usePracticeTimer({
 
       if (nextTime.getHours() === 8 && nextTime.getMinutes() >= 33) {
         if (state.isRunning) void handleStopPractice(false);
-        else closeWindow();
+        else stopClock();
         return;
       }
 
@@ -256,6 +262,7 @@ export function usePracticeTimer({
     isRunning,
     isCooldown,
     startClock,
+    stopClock,
     handleStartPractice,
     handleStopPractice,
     handleToggleWithCooldown,
