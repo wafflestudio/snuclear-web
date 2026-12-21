@@ -9,7 +9,7 @@ import { useIsDesktop } from '../model/useIsDesktop';
 import { TOUR_KEYWORD, tutorialCourse } from '../model/tutorialCourse';
 import { useTourStore } from '../model/tourStore';
 import type { TourStep } from '../model/types';
-import { supportsPractice } from '@shared/lib/practiceSupport';
+import { supportsPracticeWindow } from '@shared/lib/practiceSupport';
 import './tour.css';
 
 const search = '1 / 4　강좌 검색';
@@ -89,7 +89,7 @@ export function TourController() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isDesktop = useIsDesktop();
-  const eligible = supportsPractice && !user?.admin;
+  const eligible = supportsPracticeWindow && !user?.admin;
   const [hideAgain, setHideAgain] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [exiting, setExiting] = useState(false);

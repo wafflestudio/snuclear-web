@@ -31,7 +31,6 @@ import { useCartQuery } from '@features/cart-management';
 import { createTutorialPreEnroll, useTourStore } from '@features/tour';
 import { useModalStore } from '@shared/model/modalStore';
 import { WarningModal } from '@shared/ui/Warning';
-import { supportsPractice } from '@shared/lib/practiceSupport';
 import './registration.css';
 
 export default function Registration() {
@@ -55,7 +54,7 @@ export default function Registration() {
   });
 
   const attempt = useRegistrationAttempt({
-    isPracticeRunning: !!pipWindow,
+    isPracticeRunning: timer.isRunning,
     currentTime: timer.currentTime,
     selectedCourseId: courseSelection.selectedCourseId,
     selectedCourseInfo: courseSelection.selectedCourseInfo,
@@ -68,16 +67,8 @@ export default function Registration() {
   const { data: cartData } = useCartQuery(true, !isTourActive);
   const [localCourseList, setLocalCourseList] = useState<CourseData[]>([]);
   const [isDraggingActive, setIsDraggingActive] = useState(false);
-  const [isMobileWarningOpen, setMobileWarningOpen] = useState(false);
   const [isGuideOpen, setGuideOpen] = useState(false);
 
-  const handlePracticeToggle = () => {
-    if (!pipWindow && !supportsPractice) {
-      setMobileWarningOpen(true);
-      return;
-    }
-    timer.handleToggleWithCooldown();
-  };
   const hasUserReordered = useRef(false);
 
   useEffect(() => {
@@ -130,11 +121,11 @@ export default function Registration() {
 
   // Reset attempt state when practice starts
   useEffect(() => {
-    if (pipWindow) {
+    if (timer.isRunning) {
       attempt.resetAttemptState();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pipWindow]);
+  }, [timer.isRunning]);
 
   const courseList = isTourActive
     ? [createTutorialPreEnroll(tour.cartCount)]
@@ -169,7 +160,7 @@ export default function Registration() {
 
   const { currentStep, setStep } = tour;
   const handlePracticeStartClick = async () => {
-    if (!isTourActive) return handlePracticeToggle();
+    if (!isTourActive) return timer.handleToggleWithCooldown();
     if (currentStep === 'registrationWaiting') {
       closeWindow();
       return;
@@ -239,6 +230,12 @@ export default function Registration() {
     attempt.handleRegisterAttempt();
   };
 
+  const inlineClock = timer.isRunning && !pipWindow && (
+    <time className="practiceInlineClock" role="timer" aria-label="연습 시각">
+      {timer.currentTime.toTimeString().slice(0, 8)}
+    </time>
+  );
+
   return (
     <div className="registrationPage">
       <div className="containerX">
@@ -259,7 +256,7 @@ export default function Registration() {
           <div className="mobilePracticeControls">
             <button
               data-tour-id="registration-start"
-              className={`mobilePracticeToggleBtn ${pipWindow ? 'active' : ''}`}
+              className={`mobilePracticeToggleBtn ${timer.isRunning ? 'active' : ''}`}
               onClick={handlePracticeStartClick}
               disabled={timer.isCooldown}
               style={{
@@ -269,29 +266,32 @@ export default function Registration() {
             >
               {timer.isCooldown
                 ? '잠시 대기... (1.5s)'
-                : pipWindow
+                : timer.isRunning
                   ? '연습 종료 (Stop)'
                   : '연습 모드 (Start)'}
             </button>
-            {!isTourActive && (
-              <select
-                className="mobilePracticeDropdown"
-                value={timer.startOffset}
-                onChange={(e) => timer.setStartOffset(Number(e.target.value))}
-              >
-                <option value={0} disabled hidden>
-                  연습 시작 설정
-                </option>
-                <option value={60}>60초 전</option>
-                <option value={30}>30초 전</option>
-                <option value={15}>15초 전</option>
-              </select>
-            )}
+            {inlineClock ||
+              (!isTourActive && (
+                <select
+                  className="mobilePracticeDropdown"
+                  value={timer.startOffset}
+                  onChange={(e) => timer.setStartOffset(Number(e.target.value))}
+                >
+                  <option value={0} disabled hidden>
+                    연습 시작 설정
+                  </option>
+                  <option value={60}>60초 전</option>
+                  <option value={30}>30초 전</option>
+                  <option value={15}>15초 전</option>
+                </select>
+              ))}
           </div>
           <p className="mobilePracticeInfo">
-            {isTourActive
-              ? '튜토리얼은 신청 5초 전부터 시작합니다.'
-              : '※ 타이머 기본값: 30초전 (8시 29분 30초)'}
+            {inlineClock
+              ? '수강신청 시작 08:30:00'
+              : isTourActive
+                ? '튜토리얼은 신청 5초 전부터 시작합니다.'
+                : '※ 타이머 기본값: 30초전 (8시 29분 30초)'}
           </p>
         </div>
 
@@ -387,8 +387,7 @@ export default function Registration() {
                       <span className="regEmptyStepNum">3</span>
                       <span className="regEmptyStepText">
                         <strong>이 페이지에서 연습 시작</strong>
-                        오른쪽 연습 모드 버튼으로 실전처럼 수강신청을
-                        연습합니다.
+                        연습 모드 버튼으로 실전처럼 수강신청을 연습합니다.
                       </span>
                     </li>
                   </ol>
@@ -477,7 +476,7 @@ export default function Registration() {
 
             <div className="practiceArea">
               <button
-                className={`practiceToggleBtn ${pipWindow ? 'active' : ''}`}
+                className={`practiceToggleBtn ${timer.isRunning ? 'active' : ''}`}
                 onClick={handlePracticeStartClick}
                 disabled={timer.isCooldown}
                 data-tour-id="registration-start"
@@ -489,33 +488,34 @@ export default function Registration() {
               >
                 {timer.isCooldown
                   ? '잠시 대기... (1.5s)'
-                  : pipWindow
+                  : timer.isRunning
                     ? '연습 종료 (Stop)'
                     : '연습 모드 (Start)'}
               </button>
-              {!isTourActive && (
-                <>
-                  <select
-                    className="timeSettingDropdown"
-                    value={timer.startOffset}
-                    onChange={(e) =>
-                      timer.setStartOffset(Number(e.target.value))
-                    }
-                  >
-                    <option value={0} disabled hidden>
-                      연습 시작 설정
-                    </option>
-                    <option value={60}>60초 전</option>
-                    <option value={30}>30초 전</option>
-                    <option value={15}>15초 전</option>
-                  </select>
-                  <p className="timeSettingInfo">
-                    ※ 타이머 기본값: 30초전
-                    <br />
-                    (8시 29분 30초)
-                  </p>
-                </>
-              )}
+              {inlineClock ||
+                (!isTourActive && (
+                  <>
+                    <select
+                      className="timeSettingDropdown"
+                      value={timer.startOffset}
+                      onChange={(e) =>
+                        timer.setStartOffset(Number(e.target.value))
+                      }
+                    >
+                      <option value={0} disabled hidden>
+                        연습 시작 설정
+                      </option>
+                      <option value={60}>60초 전</option>
+                      <option value={30}>30초 전</option>
+                      <option value={15}>15초 전</option>
+                    </select>
+                    <p className="timeSettingInfo">
+                      ※ 타이머 기본값: 30초전
+                      <br />
+                      (8시 29분 30초)
+                    </p>
+                  </>
+                ))}
             </div>
           </div>
         </div>
@@ -613,18 +613,6 @@ export default function Registration() {
             onClose={() => closeModal('registration/practiceEnd')}
             icon="warning"
             title="연습 시간이 종료되었습니다! (08:33)"
-          />,
-          document.body
-        )}
-
-      {isMobileWarningOpen &&
-        createPortal(
-          <WarningModal.Alert
-            isOpen={isMobileWarningOpen}
-            onClose={() => setMobileWarningOpen(false)}
-            icon="warning"
-            title="모바일 환경에서는 수강신청 연습을 지원하지 않습니다."
-            subtitle="PC 환경에서 시도해주세요"
           />,
           document.body
         )}

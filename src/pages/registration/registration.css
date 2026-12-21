@@ -617,6 +617,20 @@
   border-color: #333;
 }
 
+.practiceInlineClock {
+  display: block;
+  padding: 9px 0;
+  border-radius: 6px;
+  background: #eef3fa;
+  color: #173d70;
+  font: 700 18px/22px monospace;
+  text-align: center;
+}
+
+.practiceArea .practiceInlineClock {
+  margin-top: 12px;
+}
+
 .timeSettingDropdown {
   width: 100%;
   margin-top: 12px;
@@ -772,8 +786,12 @@
     border-color: #333;
   }
 
+  .mobilePracticeControls .practiceInlineClock,
   .mobilePracticeDropdown {
     width: 110px;
+  }
+
+  .mobilePracticeDropdown {
     padding: 10px 6px;
     font-size: 12px;
     border-radius: 6px;

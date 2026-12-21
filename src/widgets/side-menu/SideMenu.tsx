@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, useTimer } from '@features/auth';
-import { supportsPractice } from '@shared/lib/practiceSupport';
+import { supportsPracticeWindow } from '@shared/lib/practiceSupport';
 import { useTourStore } from '@features/tour';
 import './sideMenu.css';
 
@@ -114,7 +114,7 @@ export default function SideMenu({ isOpen, onClose, onLogout }: SideMenuProps) {
               {item.label}
             </button>
           ))}
-          {isOpen && supportsPractice && !user?.admin && (
+          {isOpen && supportsPracticeWindow && !user?.admin && (
             <button
               className="sideMenuNavItem"
               onClick={() => {

@@ -65,3 +65,29 @@ test('일반 장바구니에서 담은 수를 지우면 0으로 저장한다', a
   await expect.poll(() => item.cartCount).toBe(0);
   await expect(input).toHaveValue('0');
 });
+
+test('모바일 연습은 초 선택 칸에 시계를 표시하고 종료하면 선택값을 복원한다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' });
+  });
+  await page.goto('http://127.0.0.1:5173/registration', {
+    waitUntil: 'domcontentloaded',
+  });
+  const controls = page.locator('.mobilePracticeControls');
+  const offset = controls.getByRole('combobox');
+  const clock = controls.getByRole('timer');
+  await offset.selectOption('15');
+  await controls.getByRole('button').click();
+  await expect(clock).toHaveText('08:29:45');
+  await expect(offset).toBeHidden();
+  await expect(clock).toHaveText('08:29:46');
+  expect(page.context().pages()).toHaveLength(1);
+  const ended = page.waitForRequest('**/api/practice/end');
+  await controls.getByRole('button', { name: /연습 종료/ }).click();
+  await ended;
+  await expect(clock).toBeHidden();
+  await expect(offset).toHaveValue('15');
+});

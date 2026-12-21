@@ -1,3 +1,3 @@
-export const supportsPractice = !/Android|iPhone|iPad|iPod/i.test(
+export const supportsPracticeWindow = !/Android|iPhone|iPad|iPod/i.test(
   navigator.userAgent
 );
